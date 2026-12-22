@@ -1,8 +1,0 @@
-{
-  "name": "vaultspec-account-ts",
-  "private": true,
-  "type": "module",
-  "scripts": { "test": "vitest run" },
-  "dependencies": { "@serenity-kit/opaque": "1.1.0" },
-  "devDependencies": { "vitest": "^3.2.0" }
-}

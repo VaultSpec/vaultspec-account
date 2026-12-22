@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import * as opaque from "@serenity-kit/opaque";
 import { beforeAll, describe, expect, it } from "vitest";
 
-const core = fileURLToPath(new URL("../core/", import.meta.url));
+const core = fileURLToPath(new URL("../../core/", import.meta.url));
 const bin = `${core}target/debug/opaque-step`;
 const rust = (...args: string[]) => JSON.parse(execFileSync(bin, args, { encoding: "utf8" }));
 const keyStretching = { "argon2id-custom": { memory: 65536, iterations: 3, parallelism: 4 } } as const;

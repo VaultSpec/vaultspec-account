@@ -153,7 +153,9 @@ new free accounts have low sending limits in Mail until they age.
 ### 4.3 Unknown names
 
 For a name that doesn't exist, the server runs `startLogin` with no registration record and the credential identifier
-`HMAC-SHA256(namePepper, "vsa:v1:fake:" ‖ canonical)`. OPAQUE then returns a response that looks real and is the same
+the base64url text of
+`HMAC-SHA256(namePepper, "vsa:v1:fake:" ‖ canonical)`. Version 1 accounts that haven't upgraded are treated the same
+way, so the app falls back to the version 1 sign-in when the name is an outside email and OPAQUE fails. OPAQUE then returns a response that looks real and is the same
 every time for that name, and `login/finish` fails the same way a wrong password does.
 
 ### 4.4 Change the password
@@ -269,3 +271,32 @@ export key, account-key slots, recovery-key text and `recoveryAuthKey`, identity
 OPAQUE itself is checked against RFC 9807's own vectors inside `opaque-ke`. `ts/opaque-interop.test.ts` runs the whole
 exchange between `@serenity-kit/opaque` (what Cloud and the web use) and `core/` in both directions, and checks that
 session keys and export keys match.
+
+## 11. Endpoints (Cloud, as built in phase A1)
+
+All under `/v2`. They exist only when `OPAQUE_SERVER_SETUP` and `ACCOUNT_PEPPER` are set.
+
+| Endpoint | Auth | Body → answer |
+|---|---|---|
+| `GET /names/{name}` | none | → `{status: available\|taken\|reserved\|invalid}` |
+| `GET /signup/challenge` | none | → `{challenge, bits}`: find `nonce` with SHA-256(`challenge:nonce`) starting with `bits` zero bits |
+| `POST /signup/start` | none | `{name, domain, registrationRequest, challenge, nonce}` → `{accountId, registrationResponse}` |
+| `POST /signup/finish` | none | `{accountId, registrationRecord, passwordSlot, recoverySlot, recoveryAuthKey, identityPublic, identityPrivate, identitySignature, recoveryEmail?, app?, device?}` → session + `account` |
+| `POST /login/start` | none | `{name, startLoginRequest, app?, device?}` → `{loginId, loginResponse}` |
+| `POST /login/finish` | none | `{loginId, finishLoginRequest}` → `{status: "signed_in", accessToken, refreshToken, account}` or `{status: "two_factor_required", loginId, methods}` |
+| `POST /login/two-factor` | none | `{loginId, code}` → as above |
+| `POST /reauth/start`, `/reauth/finish` | session | OPAQUE again → `{reauthToken}` (5 minutes) |
+| `POST /password/start`, `/password/finish` | session + reauthToken | new record and password slot; signs other devices out |
+| `POST /recover/start` | none | `{name, recoveryAuthKey, code?}` → `{status: "code_sent"}` or `{status: "verified", recoverySlot, recoveryToken}` |
+| `POST /recover/password/start`, `/finish` | recoveryToken | new record and password slot → session |
+| `POST /upgrade/start`, `/upgrade/finish` | version 1 session + current password | §9 step 1 |
+| `POST /username` | session | `{name, domain}`: an upgraded account claims its name |
+| `GET /account` | session | the `account` object: id, version, username, addresses, recovery email, sealed keys, product keys, two-step state |
+| `POST /addresses`, `POST /addresses/{id}/main`, `DELETE /addresses/{id}` | session | add an address (plan limit), choose the main one, turn an alias off |
+| `PUT` / `DELETE /product-keys/{product}` | session | `{envelope}` (§5.4) |
+| `POST /recovery-email`, `/recovery-email/verify` | session (+ reauthToken to change) | set and confirm the recovery address |
+| `DELETE /account` | session + reauthToken | deletes everything; names are retired |
+
+Not yet built: recovery with only the recovery email (§4.5 row 2), approval in VaultSpec Authenticator as a second
+step for version 2 sign-ins, and the version 1 cut-off (§9 step 2).
+
