@@ -53,6 +53,12 @@ public struct SignedIn: Sendable {
     public var session: AccountSession
     public var account: VaultSpecAccount
     public let accountKey: Data
+
+    public init(session: AccountSession, account: VaultSpecAccount, accountKey: Data) {
+        self.session = session
+        self.account = account
+        self.accountKey = accountKey
+    }
 }
 
 public enum SignInResult: Sendable {

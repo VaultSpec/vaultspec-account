@@ -9,8 +9,8 @@ OUT=dist/android/vaultspec-account
 
 rm -rf "$OUT" && mkdir -p "$OUT/src/main/jniLibs" "$OUT/src/main/kotlin"
 cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 --platform 26 -o "$OUT/src/main/jniLibs" build --release --lib
-# Bindings come from the host build's metadata
-cargo build --release --lib
+# Bindings come from the host build's metadata, which stripping would remove
+CARGO_PROFILE_RELEASE_STRIP=false cargo build --release --lib
 HOSTLIB=target/release/libvaultspec_account_ffi.dylib
 [ -f "$HOSTLIB" ] || HOSTLIB=target/release/libvaultspec_account_ffi.so
 cargo run --release --features bindgen --bin uniffi-bindgen -- generate --library "$HOSTLIB" \

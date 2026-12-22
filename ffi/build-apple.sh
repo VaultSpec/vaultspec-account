@@ -8,7 +8,7 @@ LIB=libvaultspec_account_ffi.a
 OUT=dist/apple/VaultSpecAccount
 T=target
 
-for t in aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios-macabi x86_64-apple-ios-macabi; do
+for t in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios-macabi x86_64-apple-ios-macabi; do
   cargo build --release --target "$t" --lib
 done
 
@@ -24,16 +24,17 @@ cp dist/apple/tmp/gen/*.h dist/apple/tmp/headers/
 cat dist/apple/tmp/gen/*.modulemap | sed 's/^module /framework module /;s/framework module/module/' > dist/apple/tmp/headers/module.modulemap
 
 # Debug symbols and local names out: the apps' linkers drop the rest
-for t in aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios-macabi x86_64-apple-ios-macabi; do
+for t in aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-ios-macabi x86_64-apple-ios-macabi; do
   strip -S -x "$T/$t/release/$LIB" 2>/dev/null
 done
-mkdir -p dist/apple/tmp/macos dist/apple/tmp/catalyst
+mkdir -p dist/apple/tmp/macos dist/apple/tmp/catalyst dist/apple/tmp/sim
+lipo -create "$T/aarch64-apple-ios-sim/release/$LIB" "$T/x86_64-apple-ios/release/$LIB" -output dist/apple/tmp/sim/$LIB
 lipo -create "$T/aarch64-apple-darwin/release/$LIB" "$T/x86_64-apple-darwin/release/$LIB" -output dist/apple/tmp/macos/$LIB
 lipo -create "$T/aarch64-apple-ios-macabi/release/$LIB" "$T/x86_64-apple-ios-macabi/release/$LIB" -output dist/apple/tmp/catalyst/$LIB
 
 xcodebuild -create-xcframework \
   -library "$T/aarch64-apple-ios/release/$LIB" -headers dist/apple/tmp/headers \
-  -library "$T/aarch64-apple-ios-sim/release/$LIB" -headers dist/apple/tmp/headers \
+  -library dist/apple/tmp/sim/$LIB -headers dist/apple/tmp/headers \
   -library dist/apple/tmp/macos/$LIB -headers dist/apple/tmp/headers \
   -library dist/apple/tmp/catalyst/$LIB -headers dist/apple/tmp/headers \
   -output "$OUT/VaultSpecAccountFFI.xcframework" >/dev/null

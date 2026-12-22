@@ -22,6 +22,6 @@ swift run --package-path swift/LiveCheck -c release LiveCheck http://127.0.0.1:8
 ../../vaultspec-pass/FE/android/gradlew -p kotlin/LiveCheck run --args=http://127.0.0.1:8095   # Kotlin client, on the JVM
 ```
 
-Needs the Rust targets `aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin x86_64-apple-darwin
+Needs the Rust targets `aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin
 aarch64-apple-ios-macabi x86_64-apple-ios-macabi aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`,
 `cargo-ndk`, Xcode and the Android NDK.
