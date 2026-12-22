@@ -22,6 +22,15 @@ describe.skipIf(!url)("live Cloud", () => {
     if (s1.status !== "signed_in") throw new Error(s1.status);
     expect(s1.accountKey).toEqual(made.accountKey);
 
+    // A product's key, sealed under the account key, comes back at the next sign-in
+    expect(await client.available()).toBe(true);
+    const passKey = crypto.getRandomValues(new Uint8Array(32));
+    await client.setProductKey(s1, "pass", passKey);
+    const again = await client.signIn(name, "first password 1");
+    if (again.status !== "signed_in") throw new Error(again.status);
+    expect(client.openProductKey(again, "pass")).toEqual(passKey);
+    expect(client.openProductKey(again, "mail")).toBeNull();
+
     // After a reload the page has only the session and the account, not the key
     const session = await client.changePassword({ session: s1.session, account: s1.account }, "first password 1", "second password 2");
     expect((await client.signIn(name, "first password 1")).status).toBe("failed");

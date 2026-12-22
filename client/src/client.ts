@@ -26,6 +26,8 @@ export interface Account {
 /** A signed-in, unlocked account: the session plus the account key opened on this device. */
 export interface SignedIn { session: Session; account: Account; accountKey: Uint8Array }
 
+export type Product = "pass" | "mail" | "drive" | "meet";
+
 export type NameStatus =
   | { status: "available"; name: string }
   | { status: "taken" }
@@ -226,6 +228,32 @@ export class AccountClient {
     const accountKey = this.unlock(signedIn.account, exportKey);
     const res = await this.register("/v2/password", { reauthToken }, signedIn.account.id, accountKey, newPassword, signedIn.session.accessToken);
     return { accessToken: res.accessToken as string, refreshToken: res.refreshToken as string };
+  }
+
+  // ----- product keys (§5.4)
+
+  /** Seals a product's root key (Pass's account key, say) under the account key, so the recovery key reaches it too. */
+  async setProductKey(signedIn: SignedIn, product: Product, key: Uint8Array): Promise<Account> {
+    const envelope = seal(signedIn.accountKey, key, aad.product(product, signedIn.account.id));
+    await this.call("PUT", `/v2/product-keys/${product}`, { envelope }, signedIn.session.accessToken);
+    return { ...signedIn.account, productKeys: { ...signedIn.account.productKeys, [product]: envelope } };
+  }
+
+  /** The product's root key, or null if it was never stored. Throws if it was sealed under another account key. */
+  openProductKey(signedIn: { account: Account; accountKey: Uint8Array }, product: Product): Uint8Array | null {
+    const envelope = signedIn.account.productKeys?.[product];
+    return envelope ? open(signedIn.accountKey, envelope, aad.product(product, signedIn.account.id)) : null;
+  }
+
+  /** Whether this Cloud has version 2 accounts turned on (its /v2 routes exist). */
+  async available(): Promise<boolean> {
+    try {
+      const res = await this.fetcher(`${this.base}/v2/signup/challenge`, { method: "GET" });
+      // A page served in its place (an app's fallback HTML, say) doesn't count
+      return res.ok && typeof (await res.json().catch(() => null))?.challenge === "string";
+    } catch {
+      return false;
+    }
   }
 
   // ----- recovery with the recovery key (§4.5)
