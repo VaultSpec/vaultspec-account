@@ -1,0 +1,36 @@
+[package]
+name = "vaultspec-account-ffi"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Swift and Kotlin bindings (UniFFI) for the device side of the VaultSpec account protocol"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+name = "vaultspec_account_ffi"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+# Only the bindings generator needs UniFFI's command line; the apps' library stays small without it
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+vaultspec-account = { path = "../core" }
+uniffi = "0.29"
+rand = "0.8"
+sha2 = "0.10"
+serde_json = "1"
+thiserror = "2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

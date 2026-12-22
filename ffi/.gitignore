@@ -1,0 +1,6 @@
+/target
+/dist
+.build
+.gradle
+/kotlin/LiveCheck/build
+/kotlin/LiveCheck/.kotlin

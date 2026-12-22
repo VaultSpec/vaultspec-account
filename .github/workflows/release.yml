@@ -1,0 +1,53 @@
+name: Release
+
+# Builds the native libraries and publishes them: VaultSpecAccountFFI.xcframework.zip (the Swift package in
+# Package.swift points to it) and vaultspec-account-android.zip (the Android library module).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 0.1.0"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios-macabi,x86_64-apple-ios-macabi,aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - name: Check the version
+        run: |
+          echo "${{ inputs.version }}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+          ! git ls-remote --exit-code --tags origin "v${{ inputs.version }}"
+      - run: cargo install cargo-ndk --locked
+      - name: Apple
+        run: ./ffi/build-apple.sh
+      - name: Android
+        run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" ./ffi/build-android.sh
+      - name: Point Package.swift at this release
+        run: |
+          V="${{ inputs.version }}"
+          SUM=$(swift package compute-checksum ffi/dist/apple/VaultSpecAccountFFI.xcframework.zip)
+          sed -i '' -E "s#releases/download/v[0-9.]+/#releases/download/v$V/#; s#checksum: \"[0-9a-f]{64}\"#checksum: \"$SUM\"#" Package.swift
+          shasum -a 256 ffi/dist/android/vaultspec-account-android.zip | awk '{print $1}' > ffi/dist/android/vaultspec-account-android.zip.sha256
+          git diff --stat
+      - name: Commit, tag and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ inputs.version }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Package.swift ffi/swift/Generated
+          git commit -m "Release $V"
+          git tag "v$V"
+          git push origin HEAD "v$V"
+          gh release create "v$V" --title "v$V" --notes "Native libraries for the VaultSpec account protocol. Swift: add this repository as a package (from: \"$V\"). Android: vaultspec-account-android.zip (SHA-256 in the .sha256 file)." \
+            ffi/dist/apple/VaultSpecAccountFFI.xcframework.zip \
+            ffi/dist/android/vaultspec-account-android.zip \
+            ffi/dist/android/vaultspec-account-android.zip.sha256

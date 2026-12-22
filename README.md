@@ -10,6 +10,7 @@ Phase A0 of `vaultspec-mail/PLAN.md`.
 | `spec/account-vectors.json` | Test vectors every platform must pass (generated, don't edit) |
 | `core/` | Rust reference implementation; later the shared core for iOS, Android and the desktop apps |
 | `client/` | `@vaultspec/account-client`: the device side in TypeScript (keys, envelopes, recovery key) and every account flow over HTTP; shared by the web, the extension and the Tauri apps. Includes the OPAQUE interop test |
+| `ffi/` | Swift and Kotlin bindings for the native apps (UniFFI), with each platform's account client |
 | `web/` | account.vaultspec.me: create an account, sign in (two-step, old accounts upgrade), recover with the recovery key, addresses, password, recovery email, deletion |
 
 ```bash

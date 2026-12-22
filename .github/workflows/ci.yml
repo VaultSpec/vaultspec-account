@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: Rust core and bindings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            core
+            ffi
+      - name: Core (vectors, OPAQUE, keys)
+        run: cargo test --release
+        working-directory: core
+      - name: Vectors are up to date
+        run: cargo run -q --release --bin vectors && git diff --exit-code ../spec/account-vectors.json
+        working-directory: core
+      - name: Bindings
+        run: cargo test --release
+        working-directory: ffi
+
+  typescript:
+    name: TypeScript client and web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Client (vectors, OPAQUE interop with the Rust core)
+        working-directory: client
+        run: npm ci && npm run typecheck && npm test
+      - name: Web
+        working-directory: web
+        run: npm ci && npm run build
