@@ -1,7 +1,7 @@
 name: Release
 
 # Builds the native libraries and publishes them: VaultSpecAccountFFI.xcframework.zip (the Swift package in
-# Package.swift points to it) and vaultspec-account-android.zip (the Android library module).
+# Package.swift points to it) and vaultspec-account-android.zip (the Android library's sources and libraries).
 on:
   workflow_dispatch:
     inputs:
@@ -10,31 +10,66 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the version
+        run: |
+          echo "${{ inputs.version }}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+          ! git ls-remote --exit-code --tags origin "v${{ inputs.version }}"
+
+  apple:
+    needs: check
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios-macabi,x86_64-apple-ios-macabi,aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
-      - name: Check the version
-        run: |
-          echo "${{ inputs.version }}" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
-          ! git ls-remote --exit-code --tags origin "v${{ inputs.version }}"
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin,x86_64-apple-darwin,aarch64-apple-ios-macabi,x86_64-apple-ios-macabi
+      - run: ./ffi/build-apple.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apple
+          path: |
+            ffi/dist/apple/VaultSpecAccountFFI.xcframework.zip
+            ffi/swift/Generated/vaultspec_account_ffi.swift
+
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
       - run: cargo install cargo-ndk --locked
-      - name: Apple
-        run: ./ffi/build-apple.sh
-      - name: Android
-        run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" ./ffi/build-android.sh
+      - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" ./ffi/build-android.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: ffi/dist/android/vaultspec-account-android.zip
+
+  publish:
+    needs: [apple, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
       - name: Point Package.swift at this release
         run: |
           V="${{ inputs.version }}"
-          SUM=$(swift package compute-checksum ffi/dist/apple/VaultSpecAccountFFI.xcframework.zip)
-          sed -i '' -E "s#releases/download/v[0-9.]+/#releases/download/v$V/#; s#checksum: \"[0-9a-f]{64}\"#checksum: \"$SUM\"#" Package.swift
-          shasum -a 256 ffi/dist/android/vaultspec-account-android.zip | awk '{print $1}' > ffi/dist/android/vaultspec-account-android.zip.sha256
+          cp out/apple/swift/Generated/vaultspec_account_ffi.swift ffi/swift/Generated/
+          SUM=$(sha256sum out/apple/dist/apple/VaultSpecAccountFFI.xcframework.zip | cut -d' ' -f1)
+          sed -i -E "s#releases/download/v[0-9.]+/#releases/download/v$V/#; s#checksum: \"[0-9a-f]{64}\"#checksum: \"$SUM\"#" Package.swift
+          (cd out/android && sha256sum vaultspec-account-android.zip | cut -d' ' -f1 > vaultspec-account-android.zip.sha256)
           git diff --stat
       - name: Commit, tag and publish
         env:
@@ -48,6 +83,6 @@ jobs:
           git tag "v$V"
           git push origin HEAD "v$V"
           gh release create "v$V" --title "v$V" --notes "Native libraries for the VaultSpec account protocol. Swift: add this repository as a package (from: \"$V\"). Android: vaultspec-account-android.zip (SHA-256 in the .sha256 file)." \
-            ffi/dist/apple/VaultSpecAccountFFI.xcframework.zip \
-            ffi/dist/android/vaultspec-account-android.zip \
-            ffi/dist/android/vaultspec-account-android.zip.sha256
+            out/apple/dist/apple/VaultSpecAccountFFI.xcframework.zip \
+            out/android/vaultspec-account-android.zip \
+            out/android/vaultspec-account-android.zip.sha256

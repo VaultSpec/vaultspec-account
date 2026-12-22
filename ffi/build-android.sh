@@ -3,7 +3,7 @@
 # x86_64, its Kotlin bindings, and the Kotlin account client. Apps include it as a Gradle module.
 set -eu
 cd "$(dirname "$0")"
-: "${ANDROID_NDK_HOME:=$(ls -d "$HOME"/Library/Android/sdk/ndk/* | sort -V | tail -1)}"
+: "${ANDROID_NDK_HOME:=$(ls -d "$HOME"/Library/Android/sdk/ndk/* "$HOME"/Android/Sdk/ndk/* 2>/dev/null | sort -V | tail -1)}"
 export ANDROID_NDK_HOME
 OUT=dist/android/vaultspec-account
 
@@ -11,7 +11,9 @@ rm -rf "$OUT" && mkdir -p "$OUT/src/main/jniLibs" "$OUT/src/main/kotlin"
 cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 --platform 26 -o "$OUT/src/main/jniLibs" build --release --lib
 # Bindings come from the host build's metadata
 cargo build --release --lib
-cargo run --release --features bindgen --bin uniffi-bindgen -- generate --library target/release/libvaultspec_account_ffi.dylib \
+HOSTLIB=target/release/libvaultspec_account_ffi.dylib
+[ -f "$HOSTLIB" ] || HOSTLIB=target/release/libvaultspec_account_ffi.so
+cargo run --release --features bindgen --bin uniffi-bindgen -- generate --library "$HOSTLIB" \
   --language kotlin --config uniffi.toml --out-dir "$OUT/src/main/kotlin" >/dev/null
 cp kotlin/AccountClient.kt "$OUT/src/main/kotlin/me/vaultspec/account/"
 
