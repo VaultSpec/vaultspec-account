@@ -228,7 +228,7 @@ public final class AccountClient: Sendable {
         let s = try await call("POST", "/v2/upgrade/start", ["password": password, "registrationRequest": reg.request], token: session.accessToken)
         guard let response = s["registrationResponse"] as? String else { throw AccountClientError.unexpected }
         let fin = try await work { try registrationFinish(state: reg.state, password: password, response: response) }
-        let me = try await call("GET", "/v1/account", token: session.accessToken)
+        let me = try await call("GET", "/v2/account", token: session.accessToken)
         guard let id = me["id"] as? String else { throw AccountClientError.unexpected }
         let keys = NewAccount()
         var body = try jsonObject(keys.signupKeysJson(accountId: id, exportKey: fin.exportKey))

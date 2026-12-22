@@ -24,7 +24,8 @@ jobs:
 
   apple:
     needs: check
-    runs-on: macos-latest
+    # Intel runner: GitHub is short of macOS arm64 runners, and every slice is cross-compiled anyway
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

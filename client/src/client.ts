@@ -185,7 +185,7 @@ export class AccountClient {
     const fin = opaque.client.finishRegistration({
       clientRegistrationState: reg.clientRegistrationState, registrationResponse: s.registrationResponse, password, keyStretching,
     });
-    const id = (await this.call<{ id: string }>("GET", "/v1/account", undefined, session.accessToken)).id;
+    const id = (await this.call<{ id: string }>("GET", "/v2/account", undefined, session.accessToken)).id;
     const keys = newAccountKeys();
     const res = await this.call<{ account: Account }>("POST", "/v2/upgrade/finish", {
       password, registrationRecord: fin.registrationRecord, ...signupKeys(keys, id, fin.exportKey),

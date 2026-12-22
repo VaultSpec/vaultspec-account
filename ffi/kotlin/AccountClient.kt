@@ -166,7 +166,7 @@ class AccountClient(
         val reg = registrationStart(password)
         val s = call("POST", "/v2/upgrade/start", mapOf("password" to password, "registrationRequest" to reg.request), session.accessToken)
         val fin = work { registrationFinish(reg.state, password, s.getString("registrationResponse")) }
-        val id = call("GET", "/v1/account", token = session.accessToken).getString("id")
+        val id = call("GET", "/v2/account", token = session.accessToken).getString("id")
         val keys = NewAccount()
         val body = JSONObject(keys.signupKeysJson(id, fin.exportKey)).toMap() + mapOf("password" to password, "registrationRecord" to fin.record)
         val res = call("POST", "/v2/upgrade/finish", body, session.accessToken)
