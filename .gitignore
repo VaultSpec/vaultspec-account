@@ -3,3 +3,6 @@ node_modules
 .env
 dist
 *.tsbuildinfo
+
+# Planning notes stay on the computer, not in the repo
+*PLAN*.md

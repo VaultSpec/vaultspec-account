@@ -1,7 +1,6 @@
 # VaultSpec account
 
 The VaultSpec account, version 2: one account and one password for Mail, Pass, Authenticator, Drive and Meet.
-Phase A0 of `vaultspec-mail/PLAN.md`.
 
 | Path | What it is |
 |---|---|
