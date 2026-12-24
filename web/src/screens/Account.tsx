@@ -5,7 +5,8 @@ import { client, errorText, mainAddress, passwordScore, type SignedInState } fro
 import { ErrorBox, Logo, Meter, PasswordInput } from '../bits'
 import { ClaimName } from './ClaimName'
 
-const FREE_ADDRESSES = 2
+/** Aliases with a name other than the username on the free plan; the username's two addresses don't count (spec §2.5). */
+const FREE_EXTRA_ALIASES = 1
 
 export function AccountHome({ state, onChange, onSignOut }: { state: SignedInState; onChange: (s: SignedInState) => void; onSignOut: () => void }) {
   const { account, session } = state
@@ -14,6 +15,8 @@ export function AccountHome({ state, onChange, onSignOut }: { state: SignedInSta
   const say = (text: string) => { setToast(text); setTimeout(() => setToast(''), 3500) }
   const setAccount = (patch: Partial<typeof account>) => onChange({ session, account: { ...account, ...patch } })
   const active = account.addresses.filter((a) => a.active)
+  const own = (address: string) => canonical(address.split('@')[0]) === canonical(account.username ?? '')
+  const extras = active.filter((a) => !own(a.address)).length
   const main = mainAddress(account)
   // name@vaultspecmail.com always stays on (spec §2.5)
   const guaranteed = (address: string) => {
@@ -34,9 +37,9 @@ export function AccountHome({ state, onChange, onSignOut }: { state: SignedInSta
 
       <section className="card" aria-labelledby="addr-h">
         <div className="card-head"><h2 id="addr-h">Addresses</h2>
-          {active.length < FREE_ADDRESSES && <button className="btn btn-secondary btn-sm" onClick={() => setOpen(open === 'address' ? null : 'address')}><Plus size={15} />Add address</button>}
+          {extras < FREE_EXTRA_ALIASES && <button className="btn btn-secondary btn-sm" onClick={() => setOpen(open === 'address' ? null : 'address')}><Plus size={15} />Add address</button>}
         </div>
-        <p className="card-sub">Mail to any active address reaches you. Your free plan includes {FREE_ADDRESSES}; {active.length} in use.</p>
+        <p className="card-sub">Mail to any active address reaches you. Your free plan has your username on both domains, plus {FREE_EXTRA_ALIASES === 1 ? 'one alias' : `${FREE_EXTRA_ALIASES} aliases`} with another name; {extras} in use.</p>
         <ul className="list">
           {account.addresses.map((a) => (
             <li key={a.id}>
@@ -47,7 +50,7 @@ export function AccountHome({ state, onChange, onSignOut }: { state: SignedInSta
                 <div className="row">
                   {a.active && <button className="btn btn-ghost btn-sm" onClick={async () => { try { setAccount({ addresses: await client.setMainAddress(session, a.id) }); say(`${a.address} is now your main address`) } catch (e) { say(errorText(e)) } }}><Star size={14} />Make main</button>}
                   {a.active && !guaranteed(a.address) && <button className="btn btn-ghost btn-sm" onClick={async () => { try { setAccount({ addresses: await client.turnOffAddress(session, a.id) }); say('Address turned off') } catch (e) { say(errorText(e)) } }}>Turn off</button>}
-                  {!a.active && active.length < FREE_ADDRESSES && <button className="btn btn-ghost btn-sm" onClick={async () => {
+                  {!a.active && (own(a.address) || extras < FREE_EXTRA_ALIASES) && <button className="btn btn-ghost btn-sm" onClick={async () => {
                     const [local, domain] = a.address.split('@')
                     try { setAccount({ addresses: await client.addAddress(session, local, domain as Domain) }); say('Address turned on') } catch (e) { say(errorText(e)) }
                   }}>Turn on</button>}
