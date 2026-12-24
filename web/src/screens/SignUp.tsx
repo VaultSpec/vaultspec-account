@@ -137,7 +137,7 @@ export function SignUp({ onSignedIn }: { onSignedIn: (s: SignedInState) => void 
             ? <div className="addr"><span className="chip">Alias</span><span className="muted">Mail to <b style={{ color: 'var(--body)' }}>{shown}@vaultspecmail.com</b> arrives too</span></div>
             : <div className="addr"><span className="chip">Yours</span><span className="muted"><b style={{ color: 'var(--body)' }}>{shown}@{other}</b> is kept for you. Turn it on any time.</span></div>}
         </div>
-        <Note>Your free account includes two addresses. Dots, dashes and underscores don't make a different name: <span className="mono">asha.verma</span> and <span className="mono">ashaverma</span> are the same.</Note>
+        <Note>Your free account gets this name on both vaultspecmail.com and vaultspec.me, plus one more alias later. Dots, dashes and underscores don't make a different name: <span className="mono">asha.verma</span> and <span className="mono">ashaverma</span> are the same.</Note>
         <button className="btn btn-primary btn-lg btn-block" disabled={nameState.kind !== 'ok'}>Continue</button>
       </form>
     </AuthShell>

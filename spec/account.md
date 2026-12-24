@@ -68,9 +68,10 @@ matches. This stops a new owner from receiving password resets, receipts and mes
   (reserved for you, not receiving).
 - One active address is the **main address**. It sends by default and is shown as your account name. The others are
   **aliases**: they receive mail and you can send from them.
-- **Free plan:** two active addresses. One is always `<username>@vaultspecmail.com`. You choose the second: either
-  `<username>@vaultspec.me` or another name on either domain. Every name you hold counts against the same canonical
-  namespace (2.2).
+- **Free plan:** the username on both domains, `<username>@vaultspecmail.com` and `<username>@vaultspec.me`; the
+  one chosen at sign-up is the main address and the other an alias. Plus one alias with another name, on either
+  domain. The username's two addresses don't count against that one; `<username>@vaultspecmail.com` always stays on.
+  Every name you hold counts against the same canonical namespace (2.2).
 - Paid plans raise the number of active addresses and add custom domains.
 - Mail delivery matches the local part by canonical form, so `asha.verma@`, `ashaverma@` and `Asha_Verma@` reach the
   same mailbox. `name+anything@` is delivered to `name@` with the `+anything` tag kept for sorting.
