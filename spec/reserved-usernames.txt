@@ -19,6 +19,7 @@ dkim
 spf
 mtasts
 tlsrpt
+tlsreports
 info
 root
 www
