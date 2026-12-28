@@ -10,8 +10,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "VaultSpecAccountFFI",
-            url: "https://github.com/VaultSpec/vaultspec-account/releases/download/v0.1.3/VaultSpecAccountFFI.xcframework.zip",
-            checksum: "b37a9f6a5801286a0a0555902f31d3a859cc32f78036a2e2c9b5b389b75ef782"
+            url: "https://github.com/VaultSpec/vaultspec-account/releases/download/v0.1.4/VaultSpecAccountFFI.xcframework.zip",
+            checksum: "3f1fa640c8d4f956b5462abfeefab59131c619e4a908e98084a495a854744045"
         ),
         .target(
             name: "VaultSpecAccount",
