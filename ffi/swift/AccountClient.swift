@@ -63,7 +63,7 @@ public struct SignedIn: Sendable {
 
 public enum SignInResult: Sendable {
     case signedIn(SignedIn)
-    /// Two-step sign-in is on: call `completeTwoFactor` with the authenticator (or recovery) code.
+    /// Two-step sign-in is on: call `askPhone`, or `completeTwoFactor` with the authenticator (or recovery) code.
     case twoFactorRequired(TwoFactorPending)
     /// Wrong name or password. `legacy` is true when the name is an outside email: try the version 1 sign-in.
     case failed(legacy: Bool)
@@ -72,6 +72,23 @@ public enum SignInResult: Sendable {
 public struct TwoFactorPending: Sendable {
     let loginId: String
     let exportKey: Data
+}
+
+/// A sign-in the user's phone was asked to approve: VaultSpec Authenticator shows three numbers and they tap `number`.
+public struct PhoneApproval: Sendable, Equatable {
+    public let requestId: String
+    public let number: Int
+    /// Once approved, the code for `completeTwoFactor`.
+    public let pollToken: String
+    /// How long they have, in seconds from now.
+    public let expiresIn: Int
+
+    public init(requestId: String, number: Int, pollToken: String, expiresIn: Int) {
+        self.requestId = requestId
+        self.number = number
+        self.pollToken = pollToken
+        self.expiresIn = expiresIn
+    }
 }
 
 public enum RecoveryStart: Sendable {
@@ -218,6 +235,30 @@ public final class AccountClient: Sendable {
     public func completeTwoFactor(_ pending: TwoFactorPending, code: String) async throws -> SignedIn {
         let res = try await call("POST", "/v2/login/two-factor", ["loginId": pending.loginId, "code": code.filter { !$0.isWhitespace }])
         return try unlock(res, exportKey: pending.exportKey)
+    }
+
+    /// Asks the user's phone (VaultSpec Authenticator) to approve instead of a code. Nil when no phone is set up for it,
+    /// or this Cloud doesn't have it: ask for a code. Calling it again sends a new request.
+    public func askPhone(_ pending: TwoFactorPending) async throws -> PhoneApproval? {
+        let r: [String: Any]
+        do {
+            r = try await call("POST", "/v2/login/approval", ["loginId": pending.loginId])
+        } catch AccountClientError.server(status: 404, _, _) {
+            return nil
+        }
+        guard r["status"] as? String == "approval_pending" else { return nil }
+        guard let id = r["requestId"] as? String, let number = r["number"] as? Int, let token = r["pollToken"] as? String else {
+            throw AccountClientError.unexpected
+        }
+        return PhoneApproval(requestId: id, number: number, pollToken: token, expiresIn: r["expiresIn"] as? Int ?? 120)
+    }
+
+    /// Whether the phone has approved: finish with `completeTwoFactor` and the approval's `pollToken` as the code.
+    /// Denied is a 401 `approval_denied`; too late, a 410 `approval_expired`.
+    public func phoneApproved(_ pending: TwoFactorPending, _ approval: PhoneApproval) async throws -> Bool {
+        let r = try await call("POST", "/v2/login/approval/check",
+                               ["loginId": pending.loginId, "requestId": approval.requestId, "pollToken": approval.pollToken])
+        return r["status"] as? String == "approved"
     }
 
     // MARK: Version 1 accounts (§9)
