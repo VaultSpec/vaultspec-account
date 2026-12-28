@@ -39,11 +39,21 @@ class SignedIn(val session: AccountSession, val account: VaultSpecAccount, val a
 
 sealed interface SignInResult {
     data class Success(val signedIn: SignedIn) : SignInResult
-    /** Two-step sign-in is on: call [AccountClient.completeTwoFactor] with the authenticator (or recovery) code. */
+    /** Two-step sign-in is on: call [AccountClient.askPhone], or [AccountClient.completeTwoFactor] with the authenticator (or recovery) code. */
     class TwoFactorRequired internal constructor(internal val loginId: String, internal val exportKey: ByteArray) : SignInResult
     /** Wrong name or password. [legacy] is true when the name is an outside email: try the version 1 sign-in. */
     data class Failed(val legacy: Boolean) : SignInResult
 }
+
+/** A sign-in waiting for the user's phone: VaultSpec Authenticator shows three numbers and they tap [number]. */
+data class PhoneApproval(
+    val requestId: String,
+    val number: Int,
+    /** Once approved, the code for [AccountClient.completeTwoFactor]. */
+    val pollToken: String,
+    /** How long they have, in seconds from now. */
+    val expiresIn: Int,
+)
 
 sealed interface RecoveryStart {
     /** A confirmed recovery address got a code: call [AccountClient.startRecovery] again with it. */
@@ -67,7 +77,7 @@ val accountDomains = listOf("vaultspecmail.com", "vaultspec.me")
 data class NewAccountResult(val signedIn: SignedIn, val recoveryKey: String)
 data class Upgraded(val account: VaultSpecAccount, val accountKey: ByteArray, val recoveryKey: String)
 
-/** Talks to VaultSpec Cloud's /v2 (and the session routes in /v1/auth). `app`: pass or authenticator; `device`: android. */
+/** Talks to VaultSpec Cloud's /v2 (and the session routes in /v1/auth). `app`: pass, mail, drive or authenticator; `device`: android. */
 class AccountClient(
     baseUrl: String,
     private val app: String,
@@ -158,6 +168,28 @@ class AccountClient(
 
     suspend fun completeTwoFactor(pending: SignInResult.TwoFactorRequired, code: String): SignedIn =
         unlock(call("POST", "/v2/login/two-factor", mapOf("loginId" to pending.loginId, "code" to code.filterNot { it.isWhitespace() })), pending.exportKey)
+
+    /**
+     * Asks the user's phone (VaultSpec Authenticator) to approve instead of a code. Null when no phone is set up for it,
+     * or this Cloud doesn't have it: ask for a code. Calling it again sends a new request.
+     */
+    suspend fun askPhone(pending: SignInResult.TwoFactorRequired): PhoneApproval? {
+        val r = try {
+            call("POST", "/v2/login/approval", mapOf("loginId" to pending.loginId))
+        } catch (e: AccountServerException) {
+            if (e.status == 404) return null else throw e
+        }
+        if (r.optString("status") != "approval_pending") return null
+        return PhoneApproval(r.getString("requestId"), r.getInt("number"), r.getString("pollToken"), r.optInt("expiresIn", 120))
+    }
+
+    /**
+     * Whether the phone has approved: finish with [completeTwoFactor] and the approval's [PhoneApproval.pollToken] as
+     * the code. Denied is a 401 `approval_denied`; too late, a 410 `approval_expired`.
+     */
+    suspend fun phoneApproved(pending: SignInResult.TwoFactorRequired, approval: PhoneApproval): Boolean =
+        call("POST", "/v2/login/approval/check", mapOf("loginId" to pending.loginId, "requestId" to approval.requestId, "pollToken" to approval.pollToken))
+            .optString("status") == "approved"
 
     // ----- version 1 accounts (§9)
 
